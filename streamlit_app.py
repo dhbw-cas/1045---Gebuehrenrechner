@@ -137,9 +137,6 @@ with st.container(border=True):
             value=4,
         )
 
-    st.caption("Diese Daten liegen vor (nur zur Demo):")
-    st.write(studiengang_data)
-
 with st.container(border=True):
     st.header("Anrechnungen")
     st.subheader("Anrechnung externer Leistungen")
