@@ -305,6 +305,46 @@ with st.container(border=True):
     container_gesamtkosten.write("")
     container_gesamtkosten.markdown(f"##### 🟰 Gesamtkosten: {GESAMTKOSTEN:,.2f} €")
 
+# -----------------------------
+# Finanzierung
+# -----------------------------
+with st.container(border=True):
+    st.header("Finanzierung")
+    anteil_dp_prozent: int = st.slider(
+        "Wie viel Prozent der Kosten übernimmt der Duale Partner (DP)?",
+        min_value=0,
+        max_value=100,
+        value=50,
+        step=5,
+        format="%d %%",
+    )
+    anteil_student_prozent: int = 100 - anteil_dp_prozent
+
+    anzahl_monate: int = anzahl_semester_cas * 6  # ein Semester = 6 Monate
+    kosten_monatlich: float = GESAMTKOSTEN / anzahl_monate if anzahl_monate else 0.0
+    kosten_monatlich_dp: float = kosten_monatlich * anteil_dp_prozent / 100
+    kosten_monatlich_student: float = kosten_monatlich * anteil_student_prozent / 100
+
+    st.write(
+        f"Die Gesamtkosten von {GESAMTKOSTEN:,.2f} € verteilen sich auf "
+        f"{anzahl_monate} Monate ({anzahl_semester_cas} Semester) – "
+        f"das sind {kosten_monatlich:,.2f} € pro Monat."
+    )
+
+    col_student, col_dp = st.columns(2)
+    col_student.metric(
+        f"Studierende/r ({anteil_student_prozent} %)",
+        f"{kosten_monatlich_student:,.2f} € / Monat",
+    )
+    col_student.caption(
+        f"Gesamt: {GESAMTKOSTEN * anteil_student_prozent / 100:,.2f} €"
+    )
+    col_dp.metric(
+        f"Dualer Partner ({anteil_dp_prozent} %)",
+        f"{kosten_monatlich_dp:,.2f} € / Monat",
+    )
+    col_dp.caption(f"Gesamt: {GESAMTKOSTEN * anteil_dp_prozent / 100:,.2f} €")
+
 st.caption(
     "DISCLAIMER: Dies ist ein Prototyp und die Berechnungen sind ohne Gewähr. Für verbindliche Auskünfte wenden Sie sich bitte an das Studiengangsmanagement."
 )
