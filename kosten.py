@@ -1,3 +1,13 @@
+def eur(betrag: float, nachkommastellen: int = 2) -> str:
+    """
+    Formatiert einen Betrag im deutschen Format, z. B. 4750.5 -> "4.750,50 €".
+    """
+    text = f"{betrag:,.{nachkommastellen}f}"
+    # Tausender- und Dezimaltrennzeichen tauschen (englisch -> deutsch)
+    text = text.replace(",", "_").replace(".", ",").replace("_", ".")
+    return f"{text} €"
+
+
 def nackte_semesterkosten(semester, studiengang) -> float:
     """
     Berechnet die Kosten für ein einzelnes Semester ohne sonstige Parameter, nur die Langzeitgebühren werden noch ermittelt.

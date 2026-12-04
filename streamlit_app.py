@@ -6,7 +6,7 @@ from typing import Any, Dict, List, TypedDict, Mapping
 import pandas as pd
 import streamlit as st
 
-from kosten import nackte_semesterkosten
+from kosten import eur, nackte_semesterkosten
 
 st.set_page_config(
     page_title="Gebührenrechner DHBW CAS",
@@ -102,7 +102,7 @@ with st.container(border=True):
     col_studiengang, col_semester = st.columns(2)
     with col_studiengang:
         abs_studiengang: str = st.selectbox(
-            "Worin will man absolvieren?",
+            "In welchem Studiengang möchten Sie studieren?",
             load_studiengänge(data, gebührensatzung),
             index=0,
         )
@@ -129,7 +129,7 @@ with st.container(border=True):
     fachbereich: str | None = studiengang_data.get("Fachbereich")
 
     with col_semester:
-        # Wieviele Semester werden am CAS studiert?
+        # Wie viele Semester werden am CAS studiert?
         anzahl_semester_cas: int = st.number_input(
             f"Anzahl durchlaufener Semester am CAS im Studiengang {abs_studiengang}",
             min_value=4,
@@ -145,15 +145,15 @@ with st.container(border=True):
             "Bei Studiengängen im Fachbereich Sozialwesen/Gesundheit können keine Gebühren von externen Leistungen erstattet werden."
         )
     else:
-        st.write("Wurden ECTS ausserhalb des DHBW CAS erworben?")
+        st.write("Wurden ECTS außerhalb des DHBW CAS erworben?")
         v1: str = st.radio(
-            "Wurde Semester an einer anderen Hochschule studiert oder absolviert, die angerechnet werden können?",
+            "Wurden an einer anderen Hochschule Semester studiert oder Leistungen erbracht, die angerechnet werden können?",
             ("Ja", "Nein"),
             index=1,
         )
         if v1 == "Ja":
             ects_extern: int = st.number_input(
-                "Wieviel ECTS wurden extern erworben, die angerechnet werden sollen?",
+                "Wie viele extern erworbene ECTS sollen angerechnet werden?",
                 min_value=15,
                 max_value=90,
                 step=1,
@@ -173,7 +173,7 @@ with st.container(border=True):
 
             if ects_extern > 0:
                 st.write(
-                    f"Für die externen ECTS wird die Gebühr um {rabatt:,.2f} € gesenkt."
+                    f"Für die externen ECTS wird die Gebühr um {eur(rabatt)} gesenkt."
                 )
                 flag_rabatt = True
             else:
@@ -182,7 +182,7 @@ with st.container(border=True):
 
     st.subheader("Anrechnung von Zeit am CAS")
     v2: str = st.radio(
-        "Wurde vorher schon etwas am CAS erbracht, was angerechnet werden kann (wie Semester in anderen Studiengängen oder Zertifikate?)",
+        "Wurde vorher schon etwas am CAS erbracht, was angerechnet werden kann (z. B. Semester in anderen Studiengängen oder Zertifikate)?",
         ("Ja", "Nein"),
         index=1,
     )
@@ -190,7 +190,7 @@ with st.container(border=True):
     if v2 == "Ja":
         st.write("#### Anrechnung von Gebühren, die bisher am CAS bezahlt wurden")
         st.write(
-            "Wenn Sie Module oder Zertifikate am CAS absolviert haben, die angerechnet werden können in Ihrem aktuellen Studiengang, geben Sie bitte die bisher bezahlten Gebühren an."
+            "Wenn Sie Module oder Zertifikate am CAS absolviert haben, die in Ihrem aktuellen Studiengang angerechnet werden können, geben Sie bitte die bisher bezahlten Gebühren an."
         )
         vorher_bezahlte_gebühren: float = st.number_input(
             "Gebühren für anrechenbare Leistungen",
@@ -201,7 +201,7 @@ with st.container(border=True):
 
         if vorher_bezahlte_gebühren > 0:
             st.write(
-                f"Die bisher bezahlten Gebühren von {vorher_bezahlte_gebühren:,.2f} € werden angerechnet."
+                f"Die bisher bezahlten Gebühren von {eur(vorher_bezahlte_gebühren)} werden angerechnet."
             )
             geschätzte_gesamtgebühr -= vorher_bezahlte_gebühren
             flag_rabatt = True
@@ -209,7 +209,7 @@ with st.container(border=True):
 with st.container(border=True):
     st.header("Kosten")
     st.write(
-        'Aktuell werden nur die reinen "Studien-Gebühren" berechnet, keine weiteren Kosten (wie Modulgebühren, etc.)'
+        'Aktuell werden nur die reinen Studiengebühren berechnet, keine weiteren Kosten (z. B. Modulgebühren).'
     )
 
     gesamtzeit: int = anzahl_semester_cas  # braucht es evtl. nicht
@@ -218,7 +218,7 @@ with st.container(border=True):
     # Anmeldegebühr
     anmeldegebühr: float = float(studiengang_data.get("Anmeldegebühr", 0.0))
     
-    # Verfasste Studierendenschaft- und Studierendenwerksbeiträge pro Semester
+    # Verfasste Studierendenschafts- und Studierendenwerksbeiträge pro Semester
     STUDIERENDENBEITRAG_PRO_SEMESTER: float = 64.0
     GESAMTKOSTEN: float = (
         anmeldegebühr + anzahl_semester_cas * STUDIERENDENBEITRAG_PRO_SEMESTER
@@ -270,27 +270,16 @@ with st.container(border=True):
     
     semester_df: pd.DataFrame = pd.DataFrame(semester_rows)
     
-    # Tabellenkonfiguration für interne und externe Nutzer
-    column_config_intern: Mapping[str, st.column_config.Column] = {
-        "Semestergebühren (€)": st.column_config.NumberColumn(format="%.2f €"),
-        "Langzeitkosten (€)": st.column_config.NumberColumn(format="%.2f €"),
-        "Hinweis": st.column_config.TextColumn(),
-    }
-    
-    column_config_extern: Mapping[str, st.column_config.Column] = {
-        "Semestergebühren (€)": st.column_config.NumberColumn(format="%.2f €"),
-        "Langzeitkosten (€)": st.column_config.NumberColumn(format="%.2f €"),
-    }
-    
-    column_config: Mapping[str, st.column_config.Column] = (
-        column_config_intern if modus == "intern" else column_config_extern
+    # Beträge im deutschen Format anzeigen
+    betragsspalten: List[str] = ["Semestergebühren (€)", "Langzeitkosten (€)"]
+    semester_styler = semester_df.style.format(
+        lambda betrag: eur(betrag), subset=betragsspalten
     )
-    # Tabelle anzeigen
+    # Tabelle anzeigen ("Hinweis"-Spalte gibt es nur im internen Modus)
     st.dataframe(
-        semester_df,
+        semester_styler,
         use_container_width=True,
         hide_index=True,
-        column_config=column_config,
     )
     
     # -----------------------------
@@ -298,12 +287,12 @@ with st.container(border=True):
     # -----------------------------
     
     container_gesamtkosten = st.container(border=True)
-    container_gesamtkosten.write(f"➕ Einmalige Anmeldegebühr: {anmeldegebühr:,.2f} €")
+    container_gesamtkosten.write(f"➕ Einmalige Anmeldegebühr: {eur(anmeldegebühr)}")
     container_gesamtkosten.write(
-        f"➕ Verfasste Studierenschaft- und Studierendenwerksbeiträge ({STUDIERENDENBEITRAG_PRO_SEMESTER:,.0f} € pro Semester): {anzahl_semester_cas * STUDIERENDENBEITRAG_PRO_SEMESTER:,.2f} €"
+        f"➕ Verfasste Studierendenschafts- und Studierendenwerksbeiträge ({eur(STUDIERENDENBEITRAG_PRO_SEMESTER, 0)} pro Semester): {eur(anzahl_semester_cas * STUDIERENDENBEITRAG_PRO_SEMESTER)}"
     )
     container_gesamtkosten.write("")
-    container_gesamtkosten.markdown(f"##### 🟰 Gesamtkosten: {GESAMTKOSTEN:,.2f} €")
+    container_gesamtkosten.markdown(f"##### 🟰 Gesamtkosten: {eur(GESAMTKOSTEN)}")
 
 # -----------------------------
 # Finanzierung
@@ -326,24 +315,24 @@ with st.container(border=True):
     kosten_monatlich_student: float = kosten_monatlich * anteil_student_prozent / 100
 
     st.write(
-        f"Die Gesamtkosten von {GESAMTKOSTEN:,.2f} € verteilen sich auf "
+        f"Die Gesamtkosten von {eur(GESAMTKOSTEN)} verteilen sich auf "
         f"{anzahl_monate} Monate ({anzahl_semester_cas} Semester) – "
-        f"das sind {kosten_monatlich:,.2f} € pro Monat."
+        f"das sind {eur(kosten_monatlich)} pro Monat."
     )
 
     col_student, col_dp = st.columns(2)
     col_student.metric(
         f"Studierende/r ({anteil_student_prozent} %)",
-        f"{kosten_monatlich_student:,.2f} € / Monat",
+        f"{eur(kosten_monatlich_student)} / Monat",
     )
     col_student.caption(
-        f"Gesamt: {GESAMTKOSTEN * anteil_student_prozent / 100:,.2f} €"
+        f"Gesamt: {eur(GESAMTKOSTEN * anteil_student_prozent / 100)}"
     )
     col_dp.metric(
         f"Dualer Partner ({anteil_dp_prozent} %)",
-        f"{kosten_monatlich_dp:,.2f} € / Monat",
+        f"{eur(kosten_monatlich_dp)} / Monat",
     )
-    col_dp.caption(f"Gesamt: {GESAMTKOSTEN * anteil_dp_prozent / 100:,.2f} €")
+    col_dp.caption(f"Gesamt: {eur(GESAMTKOSTEN * anteil_dp_prozent / 100)}")
 
 st.caption(
     "DISCLAIMER: Dies ist ein Prototyp und die Berechnungen sind ohne Gewähr. Für verbindliche Auskünfte wenden Sie sich bitte an das Studiengangsmanagement."
