@@ -221,8 +221,11 @@ with st.container(border=True):
     # Anmeldegebühr
     anmeldegebühr: float = float(studiengang_data.get("Anmeldegebühr", 0.0))
     
-    GESAMTKOSTEN: float = 0.0 + anmeldegebühr + anzahl_semester_cas * 60.0
-    # Warum die 60? Weil studentische Beiträge 60 euro pro semester sind
+    # Verfasste Studierendenschaft- und Studierendenwerksbeiträge pro Semester
+    STUDIERENDENBEITRAG_PRO_SEMESTER: float = 64.0
+    GESAMTKOSTEN: float = (
+        anmeldegebühr + anzahl_semester_cas * STUDIERENDENBEITRAG_PRO_SEMESTER
+    )
     
     #-----------------------------
     #  Semestertabelle erzeugen
@@ -300,7 +303,7 @@ with st.container(border=True):
     container_gesamtkosten = st.container(border=True)
     container_gesamtkosten.write(f"➕ Einmalige Anmeldegebühr: {anmeldegebühr:,.2f} €")
     container_gesamtkosten.write(
-        f"➕ Verfasste Studierenschaft- und Studierendenwerksbeiträge (64 € pro Semester): {anzahl_semester_cas * 64:,.2f} €"
+        f"➕ Verfasste Studierenschaft- und Studierendenwerksbeiträge ({STUDIERENDENBEITRAG_PRO_SEMESTER:,.0f} € pro Semester): {anzahl_semester_cas * STUDIERENDENBEITRAG_PRO_SEMESTER:,.2f} €"
     )
     container_gesamtkosten.write("")
     container_gesamtkosten.markdown(f"##### 🟰 Gesamtkosten: {GESAMTKOSTEN:,.2f} €")
