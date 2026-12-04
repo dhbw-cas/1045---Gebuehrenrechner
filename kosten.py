@@ -3,7 +3,7 @@ Rechenlogik des Gebührenrechners – ohne Streamlit, damit sie testbar ist.
 """
 
 from dataclasses import dataclass
-from typing import List, Mapping, Optional, Tuple
+from typing import Iterable, List, Mapping, Optional, Tuple
 
 # Verfasste Studierendenschafts- und Studierendenwerksbeiträge pro Semester
 STUDIERENDENBEITRAG_PRO_SEMESTER: float = 64.0
@@ -132,3 +132,75 @@ def kostenübersicht(
         studiengebühren=sum(z.studiengebühr for z in zeilen),
         langzeitgebühren=sum(z.langzeitgebühr for z in zeilen),
     )
+
+
+# -----------------------------
+# Finanzierung durch den Dualen Partner (DP)
+# -----------------------------
+POSTEN_STUDIENGEBÜHREN = "Studiengebühren"
+POSTEN_LANGZEITGEBÜHREN = "Langzeitgebühren"
+POSTEN_ANMELDEGEBÜHR = "Anmeldegebühr"
+POSTEN_STUDIERENDENBEITRÄGE = "Studierendenbeiträge"
+ALLE_POSTEN: Tuple[str, ...] = (
+    POSTEN_STUDIENGEBÜHREN,
+    POSTEN_LANGZEITGEBÜHREN,
+    POSTEN_ANMELDEGEBÜHR,
+    POSTEN_STUDIERENDENBEITRÄGE,
+)
+
+
+@dataclass
+class Finanzierungszeile:
+    semester: int
+    gesamt: float
+    dualer_partner: float
+
+    @property
+    def studierende(self) -> float:
+        return self.gesamt - self.dualer_partner
+
+
+def finanzierung(
+    studiengang: Mapping,
+    zeilen: List[Semesterzeile],
+    dp_posten: Iterable[str] = ALLE_POSTEN,
+    dp_prozent: Optional[float] = None,
+    dp_betrag_monatlich: Optional[float] = None,
+) -> List[Finanzierungszeile]:
+    """
+    Teilt die Kosten jedes Semesters zwischen Studierenden und DP auf.
+
+    dp_posten: Kostenposten, an denen sich der DP beteiligt (siehe ALLE_POSTEN).
+        Die übrigen Posten tragen die Studierenden vollständig.
+    dp_prozent: Der DP übernimmt diesen Anteil (0–100) der gewählten Posten.
+    dp_betrag_monatlich: Der DP übernimmt höchstens diesen Betrag pro Monat,
+        also höchstens 6 Monatsbeträge pro Semester. Was in einem Semester
+        nicht gebraucht wird, verfällt.
+    Genau einer der beiden Werte dp_prozent / dp_betrag_monatlich ist anzugeben.
+    Die einmalige Anmeldegebühr wird dem 1. Semester zugerechnet.
+    """
+    if (dp_prozent is None) == (dp_betrag_monatlich is None):
+        raise ValueError("Genau eines von dp_prozent und dp_betrag_monatlich angeben.")
+
+    posten = set(dp_posten)
+    anmeldegebühr = float(studiengang.get("Anmeldegebühr", 0.0))
+    ergebnis: List[Finanzierungszeile] = []
+
+    for zeile in zeilen:
+        beträge = {
+            POSTEN_STUDIENGEBÜHREN: zeile.studiengebühr,
+            POSTEN_LANGZEITGEBÜHREN: zeile.langzeitgebühr,
+            POSTEN_ANMELDEGEBÜHR: anmeldegebühr if zeile.semester == 1 else 0.0,
+            POSTEN_STUDIERENDENBEITRÄGE: STUDIERENDENBEITRAG_PRO_SEMESTER,
+        }
+        gesamt = sum(beträge.values())
+        übernehmbar = sum(b for p, b in beträge.items() if p in posten)
+
+        if dp_prozent is not None:
+            dp = übernehmbar * dp_prozent / 100
+        else:
+            dp = min(übernehmbar, dp_betrag_monatlich * MONATE_PRO_SEMESTER)
+
+        ergebnis.append(Finanzierungszeile(zeile.semester, gesamt, dp))
+
+    return ergebnis

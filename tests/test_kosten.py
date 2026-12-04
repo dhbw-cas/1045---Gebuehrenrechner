@@ -118,3 +118,73 @@ def test_kostenübersicht_vier_semester():
 def test_kostenübersicht_mit_langzeitsemestern():
     kosten = kostenübersicht(STUDIENGANG, semesterkosten(STUDIENGANG, 6))
     assert kosten.gesamt == 400 + 6 * 64 + 19000 + 2 * 480
+
+
+# --- Finanzierung -------------------------------------------------------------
+from kosten import (  # noqa: E402
+    ALLE_POSTEN,
+    POSTEN_ANMELDEGEBÜHR,
+    POSTEN_STUDIENGEBÜHREN,
+    finanzierung,
+)
+
+
+def test_finanzierung_summe_entspricht_gesamtkosten():
+    zeilen = semesterkosten(STUDIENGANG, 6)
+    fin = finanzierung(STUDIENGANG, zeilen, dp_prozent=30)
+    assert sum(f.gesamt for f in fin) == pytest.approx(
+        kostenübersicht(STUDIENGANG, zeilen).gesamt
+    )
+
+
+def test_finanzierung_anmeldegebühr_im_ersten_semester():
+    fin = finanzierung(STUDIENGANG, semesterkosten(STUDIENGANG, 4), dp_prozent=0)
+    assert fin[0].gesamt == 4750 + 400 + 64
+    assert fin[1].gesamt == 4750 + 64
+
+
+@pytest.mark.parametrize("prozent", [0, 50, 100])
+def test_finanzierung_prozent_alle_posten(prozent):
+    fin = finanzierung(STUDIENGANG, semesterkosten(STUDIENGANG, 4), dp_prozent=prozent)
+    for f in fin:
+        assert f.dualer_partner == pytest.approx(f.gesamt * prozent / 100)
+        assert f.studierende == pytest.approx(f.gesamt * (100 - prozent) / 100)
+
+
+def test_finanzierung_prozent_nur_studiengebühren():
+    fin = finanzierung(
+        STUDIENGANG,
+        semesterkosten(STUDIENGANG, 5),
+        dp_posten=[POSTEN_STUDIENGEBÜHREN],
+        dp_prozent=100,
+    )
+    assert [f.dualer_partner for f in fin] == [4750] * 4 + [0]
+    # Studierende zahlen Anmeldegebühr, Beiträge und Langzeitgebühr selbst
+    assert [f.studierende for f in fin] == [400 + 64, 64, 64, 64, 480 + 64]
+
+
+def test_finanzierung_fester_betrag_wird_gedeckelt():
+    fin = finanzierung(
+        STUDIENGANG, semesterkosten(STUDIENGANG, 5), dp_betrag_monatlich=500
+    )
+    # 6 Monate × 500 € = 3.000 € pro Semester, im 5. Semester nur 544 € Kosten
+    assert [f.dualer_partner for f in fin] == [3000] * 4 + [480 + 64]
+
+
+def test_finanzierung_fester_betrag_nur_gewählte_posten():
+    fin = finanzierung(
+        STUDIENGANG,
+        semesterkosten(STUDIENGANG, 4),
+        dp_posten=[POSTEN_ANMELDEGEBÜHR],
+        dp_betrag_monatlich=1000,
+    )
+    assert [f.dualer_partner for f in fin] == [400, 0, 0, 0]
+
+
+def test_finanzierung_genau_eine_variante():
+    zeilen = semesterkosten(STUDIENGANG, 4)
+    with pytest.raises(ValueError):
+        finanzierung(STUDIENGANG, zeilen)
+    with pytest.raises(ValueError):
+        finanzierung(STUDIENGANG, zeilen, dp_prozent=10, dp_betrag_monatlich=10)
+    assert len(ALLE_POSTEN) == 4
