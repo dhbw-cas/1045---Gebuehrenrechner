@@ -9,7 +9,7 @@ import streamlit as st
 from kosten import nackte_semesterkosten
 
 st.set_page_config(
-    page_title="Gebührenrechner",
+    page_title="Gebührenrechner DHBW CAS",
     page_icon=":material/payments:",
     layout="wide",
     initial_sidebar_state="collapsed",
